@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Daily Quests</title>
+
+<style>
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: white;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  padding: 12px;
+}
+
+/* HEADER */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 23px;
+  font-weight: 750;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #999;
+  margin-top: 3px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* SNOWFLAKE BALANCE */
+
+.snowflake-balance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 75px;
+  height: 39px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.08);
+}
+
+.snowflake-icon {
+  font-size: 18px;
+}
+
+.snowflake-number {
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* REFRESH BUTTON */
+
+.refresh {
+  border: 0;
+  background: rgba(255,255,255,.12);
+  color: white;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.refresh:disabled {
+  opacity: .5;
+}
+
+/* SECTION */
+
+.section {
+  font-size: 13px;
+  color: #aaa;
+  font-weight: 650;
+  margin: 20px 0 10px;
+  text-transform: uppercase;
+  letter-spacing: .7px;
+}
+
+/* QUEST CARDS */
+
+.quest {
+  background: rgba(35,35,35,.78);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 17px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.quest-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.quest-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.quest-description {
+  font-size: 11px;
+  color: #999;
+  margin-top: 3px;
+}
+
+.check {
+  color: #65d991;
+  font-size: 19px;
+  font-weight: bold;
+}
+
+/* PROGRESS */
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 13px;
+}
+
+.progress {
+  height: 6px;
+  background: rgba(255,255,255,.12);
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 7px;
+}
+
+.fill {
+  height: 100%;
+  background: #fff;
+  border-radius: 20px;
+  transition: width .3s ease;
+}
+
+.fill.complete {
+  background: #65d991;
+}
+
+/* REWARDS */
+
+.quest-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.reward {
+  font-size: 12px;
+  color: #aaa;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.claim-button {
+  border: 0;
+  background: white;
+  color: #111;
+  font-size: 11px;
+  font-weight: 750;
+  padding: 8px 13px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.claim-button:disabled {
+  opacity: .55;
+}
+
+.claimed {
+  color: #65d991;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.not-ready {
+  color: #777;
+  font-size: 11px;
+}
+
+/* LOADING AND STATUS */
+
+.empty {
+  text-align: center;
+  color: #999;
+  padding: 30px 10px;
+  font-size: 13px;
+}
+
+.status {
+  text-align: center;
+  color: #888;
+  font-size: 11px;
+  padding: 12px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+
+  <div>
+    <div class="title">Daily Quests</div>
+    <div class="subtitle" id="date">
+      Loading...
+    </div>
+  </div>
+
+  <div class="header-right">
+
+    <div class="snowflake-balance">
+      <span class="snowflake-icon">❄️</span>
+      <span
+        class="snowflake-number"
+        id="snowflakeBalance"
+      >—</span>
+    </div>
+
+    <button
+      class="refresh"
+      id="refreshButton"
+      onclick="loadQuests()"
+      aria-label="Refresh quests"
+    >↻</button>
+
+  </div>
+
+</div>
+
+<div id="content">
+  <div class="empty">
+    Loading quests...
+  </div>
+</div>
+
+<div class="status" id="status"></div>
+
+<script>
+
+// DAILY QUESTS API
+
+const QUEST_API =
+  "https://script.google.com/macros/s/AKfycbyEYq4JEJivbogloMwgXtXSU0B7Grooi03PFrEmxPGYPVUEyL0bWWPG6qk2Yg088SGJ1A/exec";
+
+let questData = [];
+let currentDate = "";
+let loading = false;
+let claiming = false;
+
+
+// ESCAPE HTML
+
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+
+// API REQUESTS
+
+async function apiRequest(action, extra = {}) {
+
+  const url = new URL(QUEST_API);
+
+  let options = {
+    cache: "no-store"
+  };
+
+  if (action === "claimQuest") {
+
+    options.method = "POST";
+
+    options.body = new URLSearchParams({
+      action,
+      ...extra
+    });
+
+  } else {
+
+    url.searchParams.set(
+      "action",
+      action
+    );
+
+    Object.entries(extra).forEach(
+      ([key, value]) => {
+
+        url.searchParams.set(
+          key,
+          value
+        );
+
+      }
+    );
+
+  }
+
+  const response = await fetch(
+    url.toString(),
+    options
+  );
+
+  if (!response.ok) {
+
+    throw new Error(
+      "Quest server could not be reached."
+    );
+
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+
+    throw new Error(
+      data.error ||
+      "Quest server returned an error."
+    );
+
+  }
+
+  return data;
+
+}
+
+
+// UPDATE SNOWFLAKE BALANCE
+
+function updateBalance(balance) {
+
+  const amount = Number(balance);
+
+  document.getElementById(
+    "snowflakeBalance"
+  ).textContent = Number.isFinite(amount)
+    ? amount.toLocaleString()
+    : "—";
+
+}
+
+
+// UPDATE DATE
+
+function updateDate(date) {
+
+  const parts = date.split("-");
+
+  const formatted = new Date(
+    Number(parts[0]),
+    Number(parts[1]) - 1,
+    Number(parts[2])
+  );
+
+  document.getElementById(
+    "date"
+  ).textContent = formatted.toLocaleDateString(
+    undefined,
+    {
+      weekday: "long",
+      month: "long",
+      day: "numeric"
+    }
+  );
+
+}
+
+
+// CREATE QUEST CARD
+
+function renderQuest(quest) {
+
+  const completed = quest.completed;
+  const claimed = quest.claimed;
+
+  const progress =
+    Number(quest.progress) || 0;
+
+  const percentage = Math.max(
+    0,
+    Math.min(
+      100,
+      (progress / quest.goal) * 100
+    )
+  );
+
+  let actionHTML = "";
+
+  if (claimed) {
+
+    actionHTML = `
+      <span class="claimed">
+        Claimed ✓
+      </span>
+    `;
+
+  } else if (completed) {
+
+    actionHTML = `
+      <button
+        class="claim-button"
+        data-quest-id="${escapeHTML(quest.id)}"
+        ${claiming ? "disabled" : ""}
+      >
+        Claim ❄️ +${quest.reward}
+      </button>
+    `;
+
+  } else {
+
+    actionHTML = `
+      <span class="not-ready">
+        Not completed
+      </span>
+    `;
+
+  }
+
+  return `
+
+    <div class="quest">
+
+      <div class="quest-top">
+
+        <div class="quest-info">
+
+          <div class="quest-name">
+            ${escapeHTML(quest.name)}
+          </div>
+
+          <div class="quest-description">
+            ${escapeHTML(quest.description)}
+          </div>
+
+        </div>
+
+        <div class="check">
+          ${completed || claimed ? "✓" : ""}
+        </div>
+
+      </div>
+
+      <div class="progress-info">
+
+        <span>
+          ${
+            claimed || completed
+              ? "Completed"
+              : "In progress"
+          }
+        </span>
+
+        <span>
+          ${Math.min(progress, quest.goal)}
+          /
+          ${quest.goal}
+          ${escapeHTML(quest.unit)}
+        </span>
+
+      </div>
+
+      <div class="progress">
+
+        <div
+          class="fill ${completed ? "complete" : ""}"
+          style="width:${percentage}%"
+        ></div>
+
+      </div>
+
+      <div class="quest-bottom">
+
+        <span class="reward">
+          ❄️ +${quest.reward}
+        </span>
+
+        ${actionHTML}
+
+      </div>
+
+    </div>
+
+  `;
+
+}
+
+
+// DISPLAY ALL QUESTS
+
+function renderQuests() {
+
+  const content =
+    document.getElementById("content");
+
+  const status =
+    document.getElementById("status");
+
+  let html = `
+    <div class="section">
+      Daily Challenges
+    </div>
+  `;
+
+  questData.forEach(quest => {
+
+    html += renderQuest(quest);
+
+  });
+
+  content.innerHTML = html;
+
+  const completed = questData.filter(
+    quest => quest.completed
+  ).length;
+
+  const claimed = questData.filter(
+    quest => quest.claimed
+  ).length;
+
+  status.textContent =
+    `${completed} of ${questData.length} completed · ${claimed} claimed`;
+
+  content.querySelectorAll(
+    ".claim-button"
+  ).forEach(button => {
+
+    button.addEventListener(
+      "click",
+      () => {
+
+        claimQuest(
+          button.dataset.questId
+        );
+
+      }
+    );
+
+  });
+
+}
+
+
+// LOAD QUESTS
+
+async function loadQuests() {
+
+  if (loading || claiming) return;
+
+  loading = true;
+
+  const content =
+    document.getElementById("content");
+
+  const status =
+    document.getElementById("status");
+
+  const refresh =
+    document.getElementById("refreshButton");
+
+  refresh.disabled = true;
+
+  if (!questData.length) {
+
+    content.innerHTML = `
+      <div class="empty">
+        Loading quests...
+      </div>
+    `;
+
+  }
+
+  status.textContent =
+    "Updating progress...";
+
+  try {
+
+    const data = await apiRequest(
+      "getQuests"
+    );
+
+    if (!Array.isArray(data.quests)) {
+
+      throw new Error(
+        "Invalid quest data."
+      );
+
+    }
+
+    questData = data.quests;
+
+    currentDate = data.date;
+
+    updateBalance(data.candy);
+
+    updateDate(data.date);
+
+    renderQuests();
+
+  } catch (error) {
+
+    if (!questData.length) {
+
+      content.innerHTML = `
+        <div class="empty">
+          Unable to load quests.
+          Please try again.
+        </div>
+      `;
+
+    }
+
+    status.textContent = error.message;
+
+    console.error(error);
+
+  } finally {
+
+    loading = false;
+
+    refresh.disabled = false;
+
+  }
+
+}
+
+
+// CLAIM QUEST REWARD
+
+async function claimQuest(questId) {
+
+  if (claiming || loading) return;
+
+  claiming = true;
+
+  const status =
+    document.getElementById("status");
+
+  const refresh =
+    document.getElementById("refreshButton");
+
+  refresh.disabled = true;
+
+  document.querySelectorAll(
+    ".claim-button"
+  ).forEach(button => {
+
+    button.disabled = true;
+
+    if (
+      button.dataset.questId === questId
+    ) {
+
+      button.textContent = "Claiming...";
+
+    }
+
+  });
+
+  status.textContent =
+    "Verifying quest...";
+
+  let message = "";
+
+  try {
+
+    const data = await apiRequest(
+      "claimQuest",
+      {
+        questId: questId
+      }
+    );
+
+    updateBalance(data.candy);
+
+    const quest = questData.find(
+      item => item.id === questId
+    );
+
+    if (quest) {
+
+      quest.claimed = true;
+
+    }
+
+    message = data.alreadyClaimed
+      ? "This quest has already been claimed."
+      : `You earned ${data.reward} snowflakes! ❄️`;
+
+  } catch (error) {
+
+    message = error.message;
+
+    console.error(error);
+
+  } finally {
+
+    claiming = false;
+
+    refresh.disabled = false;
+
+    renderQuests();
+
+    status.textContent = message;
+
+  }
+
+}
+
+
+// AUTOMATIC DAILY RESET
+// Midnight Eastern Time
+
+function checkDailyReset() {
+
+  const parts = new Intl.DateTimeFormat(
+    "en-US",
+    {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }
+  ).formatToParts(new Date());
+
+  const values = {};
+
+  parts.forEach(part => {
+
+    values[part.type] = part.value;
+
+  });
+
+  const today =
+    `${values.year}-${values.month}-${values.day}`;
+
+  if (
+    currentDate &&
+    currentDate !== today
+  ) {
+
+    loadQuests();
+
+  }
+
+}
+
+
+// CHECK FOR DAILY RESET EVERY 30 SECONDS
+
+setInterval(
+  checkDailyReset,
+  30000
+);
+
+
+// CHECK WHEN RETURNING TO THE APP
+
+document.addEventListener(
+  "visibilitychange",
+  () => {
+
+    if (!document.hidden) {
+
+      checkDailyReset();
+
+    }
+
+  }
+);
+
+
+// INITIAL LOAD
+
+loadQuests();
+
+</script>
+
+</body>
+</html>
